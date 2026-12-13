@@ -2334,16 +2334,37 @@ const KEY = 'agent-shell-v3';
 function save(){
   try{
     const data = {
-      convs: CONVS.filter(c => !c.draft).map(c => ({
-        id: c.id, title: c.title,
-        slots: c.slots,
-        api: c.api,
-        memo: c.memo,
-        daily: c.daily.innerHTML
-      }))
+      convs: CONVS.filter(c => !c.draft).map(c => {
+        const api = (c.api || []).map(m => {
+          if(!m.images || !m.images.length) return m;
+          return Object.assign({}, m, { images: null });
+        });
+        const t = document.createElement('template');
+        t.innerHTML = c.daily.innerHTML;
+        t.content.querySelectorAll('.bubble-imgs').forEach(box => {
+          const note = document.createElement('div');
+          note.className = 'src';
+          note.textContent = '图片未随存档保存';
+          box.replaceWith(note);
+        });
+        t.content.querySelectorAll('img').forEach(img => img.removeAttribute('src'));
+        return {
+          id: c.id, title: c.title,
+          slots: c.slots,
+          api: api,
+          memo: c.memo,
+          daily: t.innerHTML
+        };
+      })
     };
     localStorage.setItem(KEY, JSON.stringify(data));
-  }catch(e){}
+  }catch(e){
+    try{ console.error('存档失败', e); }catch(_){}
+    if(!window.__saveWarned){
+      window.__saveWarned = true;
+      if(scroll){ try{ addMsg('存档失败，对话可能不会保留：' + (e && e.message ? e.message : e)); }catch(_){ scroll = null; } }
+    }
+  }
 }
 
 function load(){
