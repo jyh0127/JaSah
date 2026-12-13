@@ -2419,6 +2419,7 @@ function showConvMenu(cid){
   openDialog('<h2 class="dlg-t">' + esc(c.title) + '</h2>' +
     '<button class="opt" data-cm="rename" data-cid="' + q(cid) + '"><span class="opt-tx"><b>重命名</b></span></button>' +
     '<button class="opt" data-cm="retitle" data-cid="' + q(cid) + '"><span class="opt-tx"><b>重拟标题</b><span>让 AI 根据对话起名</span></span></button>' +
+    '<button class="opt" data-cm="export" data-cid="' + q(cid) + '"><span class="opt-tx"><b>导出</b><span>复制成 JSON</span></span></button>' +
     '<button class="opt" data-cm="del" data-cid="' + q(cid) + '"><span class="opt-tx"><b>删除</b><span>不可恢复</span></span></button>' +
     '<button class="dlg-cancel" data-close>取消</button>');
 }
@@ -2761,7 +2762,7 @@ function renderSettingsPage(){
   $('#pageBody').innerHTML =
     '<div class="group">' +
       '<button class="row" data-set="models"><span class="row-name">模型库</span><span class="row-val">' + models.length + ' 个模型</span><span class="row-chev">›</span></button>' +
-      '<button class="row" data-set="export"><span class="row-name">导出对话</span><span class="row-chev">›</span></button>' +
+      
     '</div>' +
     '<div class="group">' +
       '<button class="row" data-set="clear"><span class="row-name">清空全部会话</span><span class="row-chev">›</span></button>' +
@@ -2770,7 +2771,6 @@ function renderSettingsPage(){
   $('#pageBody').querySelectorAll('[data-set]').forEach(b => b.addEventListener('click', () => {
     const k = b.dataset.set;
     if(k === 'models'){ pageLevel = 2; renderModelLibPage(); }
-    else if(k === 'export'){ hidePage(); doExport(); }
     else if(k === 'clear'){ hidePage(); openClearConfirm(); }
     else if(k === 'about'){ hidePage(); openDialog('<h2 class="dlg-t">关于</h2><p class="dlg-s">本地 AI 编程助手，单文件网页，数据只存在这台设备。</p><button class="dlg-cancel" data-close>好</button>'); }
   }));
@@ -2814,6 +2814,26 @@ function doClear(){
   startDraft();
 }
 
+function exportConv(id){
+  const c = CONVS.find(x => x.id === id);
+  if(!c) return;
+  const data = {
+    title: c.title,
+    created: c.id,
+    nature: c.nature || 'work',
+    messages: c.api.map(m => ({ role: m.role, text: m.text || '', tool: m.name || '', calls: m.toolCalls || [] }))
+  };
+  const text = JSON.stringify(data, null, 2);
+  if(navigator.clipboard && navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(
+      () => openDialog('<h2 class="dlg-t">已复制</h2><p class="dlg-s">这条对话的 JSON 已在剪贴板。</p><button class="dlg-cancel" data-close>好</button>'),
+      () => openDialog('<h2 class="dlg-t">复制失败</h2><p class="dlg-s">浏览器拒绝了剪贴板权限。</p><button class="dlg-cancel" data-close>好</button>')
+    );
+  } else {
+    openDialog('<h2 class="dlg-t">无法复制</h2><p class="dlg-s">这个浏览器不支持剪贴板写入。</p><button class="dlg-cancel" data-close>好</button>');
+  }
+}
+
 function doExport(){
   const data = savedConvs().map(c => ({
     title: c.title,
@@ -2844,6 +2864,7 @@ $('#dialogBody').addEventListener('click', e => {
     const cid = t.dataset.cid;
     if(t.dataset.cm === 'rename'){ closeDialog(); openConv(cid); $('#f-title').value = CUR.title; openSheet($('#renameSheet')); }
     else if(t.dataset.cm === 'retitle'){ closeDialog(); openConv(cid); proposeTitle(); }
+    else if(t.dataset.cm === 'export'){ closeDialog(); exportConv(cid); }
     else if(t.dataset.cm === 'del'){ closeDialog(); removeConv(cid); }
     return;
   }
