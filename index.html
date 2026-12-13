@@ -2269,25 +2269,64 @@ function findModel(id){
   }catch(e){}
 })();
 
+const PREFS_KEY = 'agent-prefs-v1';
+function readPrefs(){ try{ return JSON.parse(localStorage.getItem(PREFS_KEY) || '{}') || {}; }catch(e){ return {}; } }
+function writePrefs(p){ try{ localStorage.setItem(PREFS_KEY, JSON.stringify(p)); }catch(e){} }
+
+let pendingNature = null;
+function startNewSession(){
+  closeDrawer();
+  if(!readModels().length){
+    renderModelForm(null);
+    openSheet(panel);
+    return;
+  }
+  const prefs = readPrefs();
+  if(prefs.nature && prefs.modelId && findModel(prefs.modelId)){
+    beginSession(prefs.nature, prefs.modelId);
+    return;
+  }
+  pickNature();
+}
+function pickNature(){
+  pendingNature = null;
+  openDialog('<h2 class="dlg-t">选个性质</h2>' +
+    '<p class="dlg-s">这个会话想怎么用？日常偏闲聊，工作带工具。</p>' +
+    '<button class="opt" data-nature="daily"><span class="opt-tx"><b>日常</b><span>说人话、短回答、不用工具</span></span></button>' +
+    '<button class="opt" data-nature="work"><span class="opt-tx"><b>工作</b><span>专业、多轮、可调用工具</span></span></button>' +
+    '<button class="dlg-cancel" data-close>取消</button>');
+}
+function pickModel(nature){
+  pendingNature = nature;
+  const models = readModels();
+  const rows = models.map(m => '<button class="opt" data-model="' + q(m.id) + '"><span class="opt-tx"><b>' + q(m.name || '未命名') + '</b><span>' + q((m.label || m.preset || '') + ' · ' + (m.model || '')) + '</span></span></button>').join('');
+  openDialog('<h2 class="dlg-t">选个模型</h2>' +
+    '<p class="dlg-s">用哪个 AI 来聊？</p>' + rows +
+    '<button class="opt" data-addmodel="1"><span class="opt-tx"><b>+ 添加新模型</b><span>去模型库加一个</span></span></button>' +
+    '<button class="dlg-cancel" data-close>取消</button>');
+}
+function beginSession(nature, modelId){
+  writePrefs({ nature: nature, modelId: modelId });
+  const c = newConv();
+  openConv(c.id);
+}
+
 function newConv(title){
   const frag = $('#tpl').content.cloneNode(true);
   const daily = frag.querySelector('.daily');
-
+  const prefs = readPrefs();
+  const libModel = findModel(prefs.modelId) || readModels()[0] || null;
+  const conn = libModel ? { preset: libModel.preset, label: libModel.label, model: libModel.model, host: libModel.host, key: libModel.key } : null;
   const c = {
     id: 'c' + (++uid),
     title: title || '未命名新对话',
     draft: !title,
     api: [],
     memo: null,
-    nature: 'work',
-    slots: { chat: { name: SLOT_DEF.chat.name, conn: connFor('chat') } },
+    nature: prefs.nature || 'work',
+    slots: { chat: { name: SLOT_DEF.chat.name, conn: conn } },
     daily
   };
-
-  if(!c.slots.chat.conn){
-    c.slots.chat.conn = { preset:'openai', label:'OpenAI', model:'gpt-5', host:'https://api.openai.com/v1/chat/completions', key:'' };
-  }
-
   CONVS.unshift(c);
   return c;
 }
@@ -2698,11 +2737,14 @@ function doExport(){
 }
 
 $('#dialogBody').addEventListener('click', e => {
-  const t = e.target.closest('[data-more],[data-close],[data-add]');
+  const t = e.target.closest('[data-more],[data-close],[data-add],[data-nature],[data-model],[data-addmodel]');
   if(!t) return;
   const act = t.dataset.more;
 
   if(t.dataset.close !== undefined){ closeDialog(); return; }
+  if(t.dataset.nature !== undefined){ pickModel(t.dataset.nature); return; }
+  if(t.dataset.model !== undefined){ beginSession(pendingNature, t.dataset.model); return; }
+  if(t.dataset.addmodel !== undefined){ closeDialog(); renderModelForm(null); openSheet(panel); return; }
   if(t.dataset.add){
     const map = { camera:'#fCamera', photos:'#fPhotos', files:'#fFiles' };
     closeDialog();
@@ -2721,7 +2763,7 @@ $('#dialogBg').addEventListener('click', closeDialog);
 load();
 startDraft();
 
-$('#newChat').addEventListener('click', openNewDialog);
+$('#newChat').addEventListener('click', startNewSession);
 $('#moreBtn').addEventListener('click', openMore);
 </script>
 </body>
