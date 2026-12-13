@@ -1884,6 +1884,65 @@ function renderForm(key){
 
 
 /* ---------- 标题 ---------- */
+/* ---------- 模型库界面 ---------- */
+function openModelLib(){
+  renderModelLib();
+  openSheet(panel);
+}
+function renderModelLib(){
+  const models = readModels();
+  const body = $('#panel-body');
+  const rows = models.map(m =>
+    '<button class="slot" data-m="' + q(m.id) + '">' +
+    '<span class="slot-n">' + q(m.name || '未命名') + '</span>' +
+    '<span class="slot-v">' + q((m.label || m.preset || '') + ' · ' + (m.model || '')) + '</span>' +
+    '<span class="slot-s">编辑</span></button>'
+  ).join('');
+  body.innerHTML = '<h2>模型库</h2>' +
+    '<p class="why">统一管理模型和 API Key，密钥只存在这台设备。</p>' +
+    (models.length ? rows : '<p class="why" style="margin:0 0 12px">还没有模型，点下面添加。</p>') +
+    '<div class="btns"><button class="btn primary" id="addModelBtn">添加模型</button></div>';
+  body.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => renderModelForm(b.dataset.m)));
+  $('#addModelBtn').addEventListener('click', () => renderModelForm(null));
+}
+function renderModelForm(id){
+  const m = id ? findModel(id) : null;
+  panelPreset = m ? (m.preset || 'deepseek') : 'deepseek';
+  const p = PRESETS[panelPreset];
+  const body = $('#panel-body');
+  const presetsHtml = Object.keys(PRESETS).map(pid =>
+    '<button class="pchip ' + (pid === panelPreset ? 'on' : '') + '" data-p="' + pid + '">' + PRESETS[pid].label + '</button>'
+  ).join('');
+  body.innerHTML = '<h2>' + (m ? '编辑模型' : '添加模型') + '</h2>' +
+    '<p class="why">密钥只存在这台设备的 localStorage，不会上传到别处。</p>' +
+    '<div class="presets">' + presetsHtml + '</div>' +
+    '<label class="field"><span>名字</span><input id="f-name" value="' + q(m ? m.name : '') + '" placeholder="如：DeepSeek 主号"></label>' +
+    '<label class="field"><span>接口地址</span><input id="f-host" value="' + q(m ? m.host : p.host) + '"></label>' +
+    '<label class="field"><span>模型</span><input id="f-model" value="' + q(m ? m.model : p.model) + '"></label>' +
+    '<label class="field"><span>API Key</span><input id="f-key" type="password" placeholder="' + (m && m.key ? '已保存，留空则不变' : 'sk-...') + '"></label>' +
+    (panelPreset === 'deepseek' ? '<p class="why" style="margin:-4px 0 0">拿 key：去 platform.deepseek.com 注册 → 创建 API Key → 复制粘进来。约 ¥5 / 1000 次。</p>' : '') +
+    '<div class="btns" style="margin-top:14px">' + (m ? '<button class="btn" id="delModel">删除</button>' : '') + '<button class="btn primary" id="saveModel">保存</button></div>';
+  body.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', () => {
+    panelPreset = b.dataset.p;
+    body.querySelectorAll('[data-p]').forEach(x => x.classList.toggle('on', x === b));
+    $('#f-host').value = PRESETS[panelPreset].host;
+    $('#f-model').value = PRESETS[panelPreset].model;
+  }));
+  $('#saveModel').addEventListener('click', () => {
+    const key = $('#f-key').value.trim() || (m && m.key ? m.key : '');
+    const data = {
+      name: $('#f-name').value.trim() || PRESETS[panelPreset].label,
+      preset: panelPreset,
+      label: PRESETS[panelPreset].label,
+      host: $('#f-host').value.trim(),
+      model: $('#f-model').value.trim() || PRESETS[panelPreset].model,
+      key: key
+    };
+    if(m) updateModel(m.id, data); else addModel(data);
+    renderModelLib();
+  });
+  if(m) $('#delModel').addEventListener('click', () => { removeModel(m.id); renderModelLib(); });
+}
 function renderSettings(){
   if(!CUR) return;
   const linked = CUR.slots.chat.conn && CUR.slots.chat.conn.key;
@@ -1900,6 +1959,11 @@ function renderSettings(){
       <span class="slot-v">${linked ? CUR.slots.chat.conn.label + ' · ' + CUR.slots.chat.conn.model : '未接入'}</span>
       <span class="slot-s">配置</span>
     </button>
+    <button class="slot" data-s="models">
+      <span class="slot-n">模型库</span>
+      <span class="slot-v">${readModels().length} 个模型</span>
+      <span class="slot-s">管理</span>
+    </button>
     <button class="slot" data-s="retitle">
       <span class="slot-n">重拟</span>
       <span class="slot-v">让模型根据对话起个新标题</span>
@@ -1915,7 +1979,7 @@ function renderSettings(){
         openSheet($('#renameSheet'));
       } else if(k === 'conn'){
         openPanel('chat', false);
-      } else if(k === 'retitle'){
+      } else if(k === 'models'){ openModelLib(); } else if(k === 'retitle'){
         closePanel();
         proposeTitle();
       }
