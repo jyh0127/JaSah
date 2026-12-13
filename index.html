@@ -2368,6 +2368,28 @@ function emptyHint(){
 /* ---------- 列表 ---------- */
 let delId = null;
 
+let pressTimer = null, longPressed = false;
+function convPressStart(cid){
+  longPressed = false;
+  pressTimer = setTimeout(() => {
+    pressTimer = null;
+    longPressed = true;
+    showConvMenu(cid);
+  }, 500);
+}
+function convPressEnd(){
+  if(pressTimer){ clearTimeout(pressTimer); pressTimer = null; }
+}
+function showConvMenu(cid){
+  const c = CONVS.find(x => x.id === cid);
+  if(!c) return;
+  openDialog('<h2 class="dlg-t">' + esc(c.title) + '</h2>' +
+    '<button class="opt" data-cm="rename" data-cid="' + q(cid) + '"><span class="opt-tx"><b>重命名</b></span></button>' +
+    '<button class="opt" data-cm="retitle" data-cid="' + q(cid) + '"><span class="opt-tx"><b>重拟标题</b><span>让 AI 根据对话起名</span></span></button>' +
+    '<button class="opt" data-cm="del" data-cid="' + q(cid) + '"><span class="opt-tx"><b>删除</b><span>不可恢复</span></span></button>' +
+    '<button class="dlg-cancel" data-close>取消</button>');
+}
+
 function renderConvs(){
   const list = CONVS.filter(c => !c.draft);
   $('#listCount').textContent = list.length + ' 个';
@@ -2382,11 +2404,13 @@ function renderConvs(){
   body.innerHTML = list.map(c => {
     const isCur = CUR && c.id === CUR.id;
     const open = c.id === delId;
+    const natureLabel = c.nature === 'daily' ? '日常' : '工作';
+    const modelLabel = (c.slots.chat.conn && c.slots.chat.conn.label) || '未接入';
     return `<div class="conv ${open ? 'confirming' : ''}">
       <div class="conv-row">
         <button class="conv-main" data-cid="${c.id}">
           <span class="conv-body">
-            <span class="conv-t"><em>${esc(c.title)}</em></span>
+            <span class="conv-t"><em>${esc(c.title)}</em><span class="tag">${natureLabel} · ${modelLabel}</span></span>
             <span class="conv-m">${c.api.length ? c.api.length + ' 条消息' : '空对话'}</span>
           </span>
           <span class="conv-go">${isCur ? '当前' : '›'}</span>
@@ -2407,9 +2431,13 @@ function renderConvs(){
 
   body.querySelectorAll('[data-cid]').forEach(b => {
     b.addEventListener('click', () => {
+      if(longPressed){ longPressed = false; return; }
       delId = null;
       openConv(b.dataset.cid);
     });
+    b.addEventListener('touchstart', () => convPressStart(b.dataset.cid));
+    b.addEventListener('touchend', convPressEnd);
+    b.addEventListener('touchmove', convPressEnd);
   });
   body.querySelectorAll('[data-x]').forEach(b => {
     b.addEventListener('click', e => {
@@ -2746,7 +2774,7 @@ function doExport(){
 }
 
 $('#dialogBody').addEventListener('click', e => {
-  const t = e.target.closest('[data-more],[data-close],[data-add],[data-nature],[data-model],[data-addmodel]');
+  const t = e.target.closest('[data-more],[data-close],[data-add],[data-nature],[data-model],[data-addmodel],[data-cm]');
   if(!t) return;
   const act = t.dataset.more;
 
@@ -2754,6 +2782,13 @@ $('#dialogBody').addEventListener('click', e => {
   if(t.dataset.nature !== undefined){ pickModel(t.dataset.nature); return; }
   if(t.dataset.model !== undefined){ beginSession(pendingNature, t.dataset.model); return; }
   if(t.dataset.addmodel !== undefined){ closeDialog(); renderModelForm(null); openSheet(panel); return; }
+  if(t.dataset.cm){
+    const cid = t.dataset.cid;
+    if(t.dataset.cm === 'rename'){ closeDialog(); openConv(cid); $('#f-title').value = CUR.title; openSheet($('#renameSheet')); }
+    else if(t.dataset.cm === 'retitle'){ closeDialog(); openConv(cid); proposeTitle(); }
+    else if(t.dataset.cm === 'del'){ closeDialog(); removeConv(cid); }
+    return;
+  }
   if(t.dataset.add){
     const map = { camera:'#fCamera', photos:'#fPhotos', files:'#fFiles' };
     closeDialog();
