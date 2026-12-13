@@ -859,6 +859,11 @@ function addNode(html){
   return node;
 }
 function toBottom(){ if(!scroll) return; scroll.scrollTop = scroll.scrollHeight; }
+let bottomRaf = 0;
+function toBottomSoon(){
+  if(bottomRaf) return;
+  bottomRaf = requestAnimationFrame(() => { bottomRaf = 0; toBottom(); });
+}
 function esc(s){ return String(s).replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); }
 function fmt(obj){ return esc(JSON.stringify(obj, null, 2)); }
 
@@ -935,7 +940,7 @@ function retryFrom(box){
 
   setRunning(true);
   step = 0; setMeter();
-  converse('chat', user.text, { tools: true, skipPush: true })
+  converse('chat', user.text, { tools: true, skipPush: true, images: user.images })
     .catch(e => { if(e && e.name !== 'AbortError') addMsg('请求失败：' + (e.message || e)); })
     .finally(() => { setRunning(false); sendBtn.disabled = true; setMeter(); save(); });
 }
@@ -1671,7 +1676,7 @@ async function converse(slotKey, userText, opts){
 
     const res = await streamCompletion(slotKey, SYS[nature] || SYS.work, trimHistory(CUR.api), tools, chunk => {
       box.txt.textContent += chunk;
-      toBottom();
+      toBottomSoon();
     });
 
     if(!tools && res.toolCalls.length) res.toolCalls = [];
@@ -1758,6 +1763,7 @@ function trimHistory(list){
   if(list.length <= max) return list;
   let start = list.length - max;
   while(start < list.length && list[start].role !== 'user') start++;
+  if(start >= list.length) start = 0;
   return list.slice(start);
 }
 
@@ -1936,6 +1942,7 @@ function renderModelFormPage(id){
       '<label class="field"><span>模型</span><input id="f-model" value="' + q(m ? m.model : p.model) + '"></label>' +
       '<label class="field"><span>API Key</span><input id="f-key" type="password" placeholder="' + (m && m.key ? '已保存，留空则不变' : 'sk-...') + '"></label>' +
     '</div>' +
+    (panelPreset === 'openai' ? '<p class="why" style="padding:0 4px">注意：OpenAI 官方 API 不允许浏览器直连，会报跨域错误，网页里不可用。</p>' : '') +
     (panelPreset === 'deepseek' ? '<p class="why" style="padding:0 4px">拿 key：去 platform.deepseek.com 注册 → 创建 API Key → 复制粘进来。约 ¥5 / 1000 次。</p>' : '') +
     (m ? '<div class="group" style="margin-top:14px"><button class="row" id="delModel"><span class="row-name" style="color:var(--dim)">删除模型</span></button></div>' : '') +
     '<div class="btns" style="margin:16px 4px 0"><button class="btn primary" id="saveModel">保存</button></div>';
