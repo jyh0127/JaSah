@@ -2418,8 +2418,8 @@ function showConvMenu(cid){
   const c = CONVS.find(x => x.id === cid);
   if(!c) return;
   openDialog('<h2 class="dlg-t">' + esc(c.title) + '</h2>' +
-    '<button class="opt" data-cm="rename" data-cid="' + q(cid) + '"><span class="opt-tx"><b>重命名</b></span></button>' +
-    '<button class="opt" data-cm="retitle" data-cid="' + q(cid) + '"><span class="opt-tx"><b>自命题</b><span>让 AI 根据对话起名</span></span></button>' +
+    '<button class="opt" data-cm="rename" data-cid="' + q(cid) + '"><span class="opt-tx"><b>自拟标题</b><span>自己起个名字</span></span></button>' +
+    '<button class="opt" data-cm="retitle" data-cid="' + q(cid) + '"><span class="opt-tx"><b>AI 拟标题</b><span>让 AI 根据对话起名</span></span></button>' +
     '<button class="opt" data-cm="export" data-cid="' + q(cid) + '"><span class="opt-tx"><b>导出</b><span>复制成 JSON</span></span></button>' +
     '<button class="opt" data-cm="del" data-cid="' + q(cid) + '"><span class="opt-tx"><b>删除</b><span>不可恢复</span></span></button>' +
     '<button class="dlg-cancel" data-close>取消</button>');
