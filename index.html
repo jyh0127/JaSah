@@ -595,6 +595,24 @@
   .conv-x:active{background:var(--bubble)}
   .mini{border:1px solid var(--line);background:none;border-radius:8px;padding:5px 10px;font-size:11.5px;color:var(--dim);cursor:pointer;flex:0 0 auto}
   .mini.danger{background:var(--text);color:var(--bg);border-color:transparent}
+
+  /* ---------- 全屏页面（微信式设置） ---------- */
+  .page-bg{position:fixed;inset:0;background:var(--backdrop);z-index:40;opacity:0;pointer-events:none;transition:opacity .25s}
+  .page-bg.show{opacity:1;pointer-events:auto}
+  .page{position:fixed;inset:0;z-index:41;background:var(--bg);display:flex;flex-direction:column;transform:translateX(100%);transition:transform .3s cubic-bezier(.32,.72,0,1),background-color .25s}
+  .page.show{transform:none}
+  .page-head{display:flex;align-items:center;gap:4px;padding:calc(var(--safe-t) + 8px) 8px 10px 2px;border-bottom:1px solid var(--line-soft)}
+  .page-back{width:38px;height:38px;border:0;background:none;color:var(--text);font-size:30px;line-height:1;display:grid;place-items:center;cursor:pointer}
+  .page-title{font-size:17px;font-weight:600}
+  .page-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:14px}
+  .group{background:var(--panel);border-radius:12px;overflow:hidden;margin-bottom:14px}
+  .row{display:flex;align-items:center;gap:10px;width:100%;padding:14px;border:0;border-bottom:1px solid var(--line-soft);background:none;text-align:left;font-size:15px;color:var(--text);cursor:pointer}
+  .row:last-child{border-bottom:0}
+  .row:active{background:var(--bubble)}
+  .row-name{flex:1;min-width:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .row-val{font-size:13px;color:var(--dim-2);flex:0 0 auto}
+  .row-chev{color:var(--dim-2);font-size:18px;flex:0 0 auto}
+  .page-empty{padding:24px 0;text-align:center;font-size:13px;color:var(--dim-2)}
 </style>
 </head>
 <body>
@@ -749,6 +767,14 @@
   <div id="dialogBody"></div>
 </div>
 
+<div class="page-bg" id="pageBg"></div>
+<div class="page" id="page">
+  <div class="page-head">
+    <button class="page-back" id="pageBack" aria-label="返回">‹</button>
+    <span class="page-title" id="pageTitle">设置</span>
+  </div>
+  <div class="page-body" id="pageBody"></div>
+</div>
 <script>
 const $ = s => document.querySelector(s);
 let scroll = null;
@@ -1880,45 +1906,42 @@ function renderForm(key){
 /* ---------- 标题 ---------- */
 /* ---------- 模型库界面 ---------- */
 function openModelLib(){
-  renderModelLib();
-  openSheet(panel);
+  pageLevel = 2;
+  renderModelLibPage();
+  showPage();
 }
-function renderModelLib(){
+function renderModelLibPage(){
+  $('#pageTitle').textContent = '模型库';
   const models = readModels();
-  const body = $('#panel-body');
-  const rows = models.map(m =>
-    '<button class="slot" data-m="' + q(m.id) + '">' +
-    '<span class="slot-n">' + q(m.name || '未命名') + '</span>' +
-    '<span class="slot-v">' + q((m.label || m.preset || '') + ' · ' + (m.model || '')) + '</span>' +
-    '<span class="slot-s">编辑</span></button>'
-  ).join('');
-  body.innerHTML = '<h2>模型库</h2>' +
-    '<p class="why">统一管理模型和 API Key，密钥只存在这台设备。</p>' +
-    (models.length ? rows : '<p class="why" style="margin:0 0 12px">还没有模型，点下面添加。</p>') +
-    '<div class="btns"><button class="btn primary" id="addModelBtn">添加模型</button></div>';
-  body.querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => renderModelForm(b.dataset.m)));
-  $('#addModelBtn').addEventListener('click', () => renderModelForm(null));
+  const rows = models.map(m => '<button class="row" data-m="' + q(m.id) + '"><span class="row-name">' + q(m.name || '未命名') + '</span><span class="row-val">' + q((m.label || m.preset || '') + ' · ' + (m.model || '')) + '</span><span class="row-chev">›</span></button>').join('');
+  $('#pageBody').innerHTML =
+    (models.length ? '<div class="group">' + rows + '</div>' : '<p class="page-empty">还没有模型，先添加一个。</p>') +
+    '<div class="group"><button class="row" id="addModelBtn"><span class="row-name">添加模型</span><span class="row-chev">›</span></button></div>';
+  $('#pageBody').querySelectorAll('[data-m]').forEach(b => b.addEventListener('click', () => { pageLevel = 3; renderModelFormPage(b.dataset.m); }));
+  $('#addModelBtn').addEventListener('click', () => { pageLevel = 3; renderModelFormPage(null); });
 }
-function renderModelForm(id){
+function renderModelFormPage(id){
   const m = id ? findModel(id) : null;
   panelPreset = m ? (m.preset || 'deepseek') : 'deepseek';
   const p = PRESETS[panelPreset];
-  const body = $('#panel-body');
+  $('#pageTitle').textContent = m ? '编辑模型' : '添加模型';
   const presetsHtml = Object.keys(PRESETS).map(pid =>
     '<button class="pchip ' + (pid === panelPreset ? 'on' : '') + '" data-p="' + pid + '">' + PRESETS[pid].label + '</button>'
   ).join('');
-  body.innerHTML = '<h2>' + (m ? '编辑模型' : '添加模型') + '</h2>' +
-    '<p class="why">密钥只存在这台设备的 localStorage，不会上传到别处。</p>' +
-    '<div class="presets">' + presetsHtml + '</div>' +
-    '<label class="field"><span>名字</span><input id="f-name" value="' + q(m ? m.name : '') + '" placeholder="如：DeepSeek 主号"></label>' +
-    '<label class="field"><span>接口地址</span><input id="f-host" value="' + q(m ? m.host : p.host) + '"></label>' +
-    '<label class="field"><span>模型</span><input id="f-model" value="' + q(m ? m.model : p.model) + '"></label>' +
-    '<label class="field"><span>API Key</span><input id="f-key" type="password" placeholder="' + (m && m.key ? '已保存，留空则不变' : 'sk-...') + '"></label>' +
-    (panelPreset === 'deepseek' ? '<p class="why" style="margin:-4px 0 0">拿 key：去 platform.deepseek.com 注册 → 创建 API Key → 复制粘进来。约 ¥5 / 1000 次。</p>' : '') +
-    '<div class="btns" style="margin-top:14px">' + (m ? '<button class="btn" id="delModel">删除</button>' : '') + '<button class="btn primary" id="saveModel">保存</button></div>';
-  body.querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', () => {
+  $('#pageBody').innerHTML =
+    '<div class="group" style="padding:14px">' +
+      '<div class="presets">' + presetsHtml + '</div>' +
+      '<label class="field"><span>名字</span><input id="f-name" value="' + q(m ? m.name : '') + '" placeholder="如：DeepSeek 主号"></label>' +
+      '<label class="field"><span>接口地址</span><input id="f-host" value="' + q(m ? m.host : p.host) + '"></label>' +
+      '<label class="field"><span>模型</span><input id="f-model" value="' + q(m ? m.model : p.model) + '"></label>' +
+      '<label class="field"><span>API Key</span><input id="f-key" type="password" placeholder="' + (m && m.key ? '已保存，留空则不变' : 'sk-...') + '"></label>' +
+    '</div>' +
+    (panelPreset === 'deepseek' ? '<p class="why" style="padding:0 4px">拿 key：去 platform.deepseek.com 注册 → 创建 API Key → 复制粘进来。约 ¥5 / 1000 次。</p>' : '') +
+    (m ? '<div class="group" style="margin-top:14px"><button class="row" id="delModel"><span class="row-name" style="color:var(--dim)">删除模型</span></button></div>' : '') +
+    '<div class="btns" style="margin:16px 4px 0"><button class="btn primary" id="saveModel">保存</button></div>';
+  $('#pageBody').querySelectorAll('[data-p]').forEach(b => b.addEventListener('click', () => {
     panelPreset = b.dataset.p;
-    body.querySelectorAll('[data-p]').forEach(x => x.classList.toggle('on', x === b));
+    $('#pageBody').querySelectorAll('[data-p]').forEach(x => x.classList.toggle('on', x === b));
     $('#f-host').value = PRESETS[panelPreset].host;
     $('#f-model').value = PRESETS[panelPreset].model;
   }));
@@ -1933,10 +1956,12 @@ function renderModelForm(id){
       key: key
     };
     if(m) updateModel(m.id, data); else addModel(data);
-    renderModelLib();
+    pageLevel = 2;
+    renderModelLibPage();
   });
-  if(m) $('#delModel').addEventListener('click', () => { removeModel(m.id); renderModelLib(); });
+  if(m) $('#delModel').addEventListener('click', () => { removeModel(m.id); pageLevel = 2; renderModelLibPage(); });
 }
+
 function renderSettings(){
   if(!CUR) return;
   const linked = CUR.slots.chat.conn && CUR.slots.chat.conn.key;
@@ -2269,8 +2294,9 @@ let pendingNature = null;
 function startNewSession(){
   closeDrawer();
   if(!readModels().length){
-    renderModelForm(null);
-    openSheet(panel);
+    pageLevel = 3;
+    renderModelFormPage(null);
+    showPage();
     return;
   }
   const prefs = readPrefs();
@@ -2701,21 +2727,46 @@ function savedConvs(){
   return CONVS.filter(c => !c.draft);
 }
 
+let pageLevel = 0;
+function showPage(){
+  $('#page').classList.add('show');
+  $('#pageBg').classList.add('show');
+}
+function hidePage(){
+  $('#page').classList.remove('show');
+  $('#pageBg').classList.remove('show');
+  pageLevel = 0;
+}
+$('#pageBack').addEventListener('click', () => {
+  if(pageLevel === 2){ pageLevel = 1; renderSettingsPage(); }
+  else if(pageLevel === 3){ pageLevel = 2; renderModelLibPage(); }
+  else { hidePage(); }
+});
 function openSettings(){
+  closeDrawer();
+  pageLevel = 1;
+  renderSettingsPage();
+  showPage();
+}
+function renderSettingsPage(){
+  $('#pageTitle').textContent = '设置';
   const models = readModels();
-  $('#panel-body').innerHTML = '<h2>设置</h2>' +
-    '<button class="slot" data-set="models"><span class="slot-n">模型库</span><span class="slot-v">' + models.length + ' 个模型</span><span class="slot-s">管理</span></button>' +
-    '<button class="slot" data-set="export"><span class="slot-n">导出对话</span><span class="slot-v">复制成 JSON，不含 Key</span><span class="slot-s"></span></button>' +
-    '<button class="slot" data-set="clear"><span class="slot-n">清空全部会话</span><span class="slot-v">不可恢复</span><span class="slot-s"></span></button>' +
-    '<button class="slot" data-set="about"><span class="slot-n">关于</span><span class="slot-v">本地 AI 助手 · 单文件网页</span><span class="slot-s"></span></button>';
-  $('#panel-body').querySelectorAll('[data-set]').forEach(b => b.addEventListener('click', () => {
+  $('#pageBody').innerHTML =
+    '<div class="group">' +
+      '<button class="row" data-set="models"><span class="row-name">模型库</span><span class="row-val">' + models.length + ' 个模型</span><span class="row-chev">›</span></button>' +
+      '<button class="row" data-set="export"><span class="row-name">导出对话</span><span class="row-chev">›</span></button>' +
+    '</div>' +
+    '<div class="group">' +
+      '<button class="row" data-set="clear"><span class="row-name">清空全部会话</span><span class="row-chev">›</span></button>' +
+      '<button class="row" data-set="about"><span class="row-name">关于</span><span class="row-chev">›</span></button>' +
+    '</div>';
+  $('#pageBody').querySelectorAll('[data-set]').forEach(b => b.addEventListener('click', () => {
     const k = b.dataset.set;
-    if(k === 'models'){ renderModelLib(); }
-    else if(k === 'export'){ closePanel(); doExport(); }
-    else if(k === 'clear'){ closePanel(); openClearConfirm(); }
-    else if(k === 'about'){ closePanel(); openDialog('<h2 class="dlg-t">关于</h2><p class="dlg-s">本地 AI 编程助手，单文件网页，数据只存在这台设备。</p><button class="dlg-cancel" data-close>好</button>'); }
+    if(k === 'models'){ pageLevel = 2; renderModelLibPage(); }
+    else if(k === 'export'){ hidePage(); doExport(); }
+    else if(k === 'clear'){ hidePage(); openClearConfirm(); }
+    else if(k === 'about'){ hidePage(); openDialog('<h2 class="dlg-t">关于</h2><p class="dlg-s">本地 AI 编程助手，单文件网页，数据只存在这台设备。</p><button class="dlg-cancel" data-close>好</button>'); }
   }));
-  openSheet(panel);
 }
 
 function openMore(){
@@ -2781,7 +2832,7 @@ $('#dialogBody').addEventListener('click', e => {
   if(t.dataset.close !== undefined){ closeDialog(); return; }
   if(t.dataset.nature !== undefined){ pickModel(t.dataset.nature); return; }
   if(t.dataset.model !== undefined){ beginSession(pendingNature, t.dataset.model); return; }
-  if(t.dataset.addmodel !== undefined){ closeDialog(); renderModelForm(null); openSheet(panel); return; }
+  if(t.dataset.addmodel !== undefined){ closeDialog(); pageLevel = 3; renderModelFormPage(null); showPage(); return; }
   if(t.dataset.cm){
     const cid = t.dataset.cid;
     if(t.dataset.cm === 'rename'){ closeDialog(); openConv(cid); $('#f-title').value = CUR.title; openSheet($('#renameSheet')); }
