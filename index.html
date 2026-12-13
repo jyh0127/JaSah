@@ -1196,7 +1196,8 @@ let ac = null;
 const MAX_ROUNDS = 6;
 
 const SYS = {
-  chat: '你是运行在手机上的个人助理。回答简洁、直接。需要动手时优先调用工具，不要只给建议。写入类操作会先请求用户确认。遇到时事、新闻、价格、版本、文档等你不确定或可能过时的信息，先调用 web_search，必要时用 web_fetch 打开原文。凡是用到搜索结果，就在回答里列出对应网址，不要编造链接。不要编造工具结果。'
+  daily: '你是运行在手机上的助手。回答简洁、直接，说人话，先说结论。不要调用任何工具。',
+  work: '你是运行在手机上的专业智能体助手。回答条理清晰。需要动手时优先调用工具，不要只给建议。写入类操作会先请求用户确认。遇到时事、新闻、价格、版本、文档等你不确定或可能过时的信息，先调用 web_search，必要时用 web_fetch 打开原文。凡是用到搜索结果，就在回答里列出对应网址，不要编造链接。不要编造工具结果。'
 };
 
 function tryParse(s){
@@ -1631,7 +1632,8 @@ const TOOLS = [
 /* ================= 对话 ================= */
 async function converse(slotKey, userText, opts){
   const options = opts || {};
-  const tools = options.tools
+  const nature = (CUR && CUR.nature) || 'work';
+  const tools = (options.tools && nature !== 'daily')
     ? TOOLS.filter(t => !t.needsDeepSeek || deepseekKey())
     : null;
 
@@ -1648,7 +1650,7 @@ async function converse(slotKey, userText, opts){
     if(!running) return;
     step++; setMeter();
 
-    const res = await streamCompletion(slotKey, SYS[slotKey] || SYS.chat, trimHistory(CUR.api), tools, chunk => {
+    const res = await streamCompletion(slotKey, SYS[nature] || SYS.work, trimHistory(CUR.api), tools, chunk => {
       box.txt.textContent += chunk;
       toBottom();
     });
@@ -2277,6 +2279,7 @@ function newConv(title){
     draft: !title,
     api: [],
     memo: null,
+    nature: 'work',
     slots: { chat: { name: SLOT_DEF.chat.name, conn: connFor('chat') } },
     daily
   };
@@ -2457,6 +2460,7 @@ function save(){
           slots: c.slots,
           api: api,
           memo: c.memo,
+          nature: c.nature,
           daily: t.innerHTML
         };
       })
@@ -2489,6 +2493,7 @@ function load(){
     c.id = d.id;
     c.api = Array.isArray(d.api) ? d.api : [];
     c.memo = d.memo || null;
+    c.nature = d.nature || 'work';
     if(d.slots && d.slots.chat) c.slots.chat = Object.assign({ name:'对话' }, d.slots.chat);
     if(typeof d.daily === 'string') c.daily.innerHTML = d.daily;
     if(!c.daily.querySelector('.row') && typeof d.work === 'string') c.daily.innerHTML = d.work;
