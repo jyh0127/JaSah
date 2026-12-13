@@ -2160,6 +2160,49 @@ function saveConn(k, conn){
   try{ localStorage.setItem(CONN_KEY, JSON.stringify(all)); }catch(e){}
 }
 
+/* ---------- 模型库（数据层） ---------- */
+const MODELS_KEY = 'agent-models-v1';
+
+function readModels(){
+  try{ const a = JSON.parse(localStorage.getItem(MODELS_KEY) || '[]'); return Array.isArray(a) ? a : []; }catch(e){ return []; }
+}
+function writeModels(list){
+  try{ localStorage.setItem(MODELS_KEY, JSON.stringify(list)); }catch(e){}
+}
+function addModel(m){
+  const list = readModels();
+  m.id = m.id || ('m' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+  list.push(m);
+  writeModels(list);
+  return m;
+}
+function updateModel(id, patch){
+  const list = readModels();
+  const i = list.findIndex(x => x.id === id);
+  if(i < 0) return null;
+  list[i] = Object.assign({}, list[i], patch);
+  writeModels(list);
+  return list[i];
+}
+function removeModel(id){
+  writeModels(readModels().filter(x => x.id !== id));
+}
+function findModel(id){
+  return readModels().find(x => x.id === id) || null;
+}
+
+/* 迁移：旧版单个接入配置 → 模型库第一条（仅当库为空） */
+(function migrateModels(){
+  try{
+    if(readModels().length) return;
+    const old = readConns();
+    const c = old && old.chat;
+    if(c && c.key){
+      addModel({ name: c.label || '默认模型', preset: c.preset, host: c.host, model: c.model, key: c.key });
+    }
+  }catch(e){}
+})();
+
 function newConv(title){
   const frag = $('#tpl').content.cloneNode(true);
   const daily = frag.querySelector('.daily');
