@@ -50,6 +50,7 @@
     --safe-t:env(safe-area-inset-top,0px);
   }
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html{background:var(--bg)}
   html,body{height:100%}
   body{
     margin:0;background:var(--bg);color:var(--text);
@@ -269,7 +270,6 @@
   .backdrop{
     position:fixed;inset:0;background:var(--backdrop);z-index:20;
     opacity:0;pointer-events:none;transition:opacity .28s;
-    -webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);
   }
   .backdrop.show{opacity:1;pointer-events:auto}
   .sheet{
@@ -518,7 +518,6 @@
   .drawer-bg{
     position:fixed;inset:0;background:var(--backdrop);z-index:28;
     opacity:0;pointer-events:none;transition:opacity .25s;
-    -webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);
   }
   .drawer-bg.show{opacity:1;pointer-events:auto}
   .drawer{
@@ -556,7 +555,6 @@
   .dialog-bg{
     position:fixed;inset:0;background:var(--backdrop);z-index:32;
     opacity:0;pointer-events:none;transition:opacity .22s;
-    -webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px);
   }
   .dialog-bg.show{opacity:1;pointer-events:auto}
   .dialog{
